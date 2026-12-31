@@ -1,8 +1,8 @@
 {
-  "name": "4d-component-template",
+  "name": "XAdES",
   "version": "0.1.0",
   "private": true,
-  "description": "Deterministic UTF-8 greeting example",
+  "description": "XAdES signing and verification with timestamping and external-key support",
   "license": "MIT",
   "tool": {
     "platform": "macos",

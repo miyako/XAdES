@@ -1,0 +1,28 @@
+# github.com/beevik/etree v1.6.0
+## explicit; go 1.23.0
+github.com/beevik/etree
+# github.com/digitorus/pkcs7 v0.0.0-20250730155240-ffadbf3f398c
+## explicit; go 1.19
+github.com/digitorus/pkcs7
+# github.com/digitorus/timestamp v0.0.0-20250524132541-c45532741eea
+## explicit; go 1.16
+github.com/digitorus/timestamp
+# github.com/greatliontech/xmldsig v0.1.1 => ./third_party/xmldsig
+## explicit; go 1.26.4
+github.com/greatliontech/xmldsig
+github.com/greatliontech/xmldsig/internal/c14n
+github.com/greatliontech/xmldsig/internal/xmltree
+# golang.org/x/crypto v0.53.0 => github.com/golang/crypto v0.53.0
+## explicit; go 1.25.0
+golang.org/x/crypto/cryptobyte
+golang.org/x/crypto/cryptobyte/asn1
+golang.org/x/crypto/ocsp
+golang.org/x/crypto/pbkdf2
+# software.sslmate.com/src/go-pkcs12 v0.5.0 => github.com/SSLMate/go-pkcs12 v0.5.0
+## explicit; go 1.19
+software.sslmate.com/src/go-pkcs12
+software.sslmate.com/src/go-pkcs12/internal/rc2
+# github.com/greatliontech/xmldsig => ./third_party/xmldsig
+# golang.org/x/crypto => github.com/golang/crypto v0.53.0
+# pgregory.net/rapid => github.com/flyingmutant/rapid v1.3.0
+# software.sslmate.com/src/go-pkcs12 => github.com/SSLMate/go-pkcs12 v0.5.0

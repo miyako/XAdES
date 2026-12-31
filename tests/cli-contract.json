@@ -1,10 +1,128 @@
 {
   "schema": 1,
   "cases": [
-    {"args": ["--version"], "exitCode": 0, "stdout": {"protocol": 1, "version": "$VERSION"}, "stderr": ""},
-    {"args": ["greet", "--name", "世界 café"], "exitCode": 0, "stdout": {"protocol": 1, "message": "Hello, 世界 café!"}, "stderr": ""},
-    {"args": ["greet", "--name", "quote\" slash\\\n"], "exitCode": 0, "stdout": {"protocol": 1, "message": "Hello, quote\" slash\\\n!"}, "stderr": ""},
-    {"args": ["greet", "--name", ""], "exitCode": 2, "stdout": "", "stderr": {"protocol": 1, "error": {"code": "invalid_arguments", "message": "expected greet --name <non-empty UTF-8 name> or --version"}}},
-    {"args": ["unknown"], "exitCode": 2, "stdout": "", "stderr": {"protocol": 1, "error": {"code": "invalid_arguments", "message": "expected greet --name <non-empty UTF-8 name> or --version"}}}
+    {
+      "args": [
+        "--version"
+      ],
+      "exitCode": 0,
+      "stdout": {
+        "protocol": 1,
+        "version": "0.1.0"
+      },
+      "stderr": ""
+    },
+    {
+      "args": [
+        "verify",
+        "--in",
+        "tests/fixtures/signed.xml",
+        "--roots",
+        "tests/fixtures/cert.pem"
+      ],
+      "exitCode": 0,
+      "stdout": {
+        "protocol": 1,
+        "signatures": [
+          {
+            "coversDocument": true,
+            "indication": "TOTAL-PASSED",
+            "level": "B-B",
+            "signer": "CN=XAdES Test Signer,O=miyako",
+            "signingTime": "2024-01-15T10:30:00Z",
+            "subIndication": "",
+            "verdict": "valid"
+          }
+        ],
+        "verdict": "valid"
+      },
+      "stderr": ""
+    },
+    {
+      "args": [
+        "verify",
+        "--in",
+        "tests/fixtures/tampered.xml",
+        "--roots",
+        "tests/fixtures/cert.pem"
+      ],
+      "exitCode": 0,
+      "stdout": {
+        "protocol": 1,
+        "signatures": [
+          {
+            "coversDocument": true,
+            "indication": "TOTAL-FAILED",
+            "level": "B-B",
+            "subIndication": "HASH_FAILURE",
+            "verdict": "invalid"
+          }
+        ],
+        "verdict": "invalid"
+      },
+      "stderr": ""
+    },
+    {
+      "args": [
+        "verify",
+        "--in",
+        "tests/fixtures/signed.xml"
+      ],
+      "exitCode": 0,
+      "stdout": {
+        "protocol": 1,
+        "signatures": [
+          {
+            "coversDocument": true,
+            "indication": "INDETERMINATE",
+            "level": "B-B",
+            "signer": "CN=XAdES Test Signer,O=miyako",
+            "signingTime": "2024-01-15T10:30:00Z",
+            "subIndication": "NO_CERTIFICATE_CHAIN_FOUND",
+            "verdict": "unverified"
+          }
+        ],
+        "verdict": "unverified"
+      },
+      "stderr": ""
+    },
+    {
+      "args": [
+        "sign",
+        "--in",
+        "tests/fixtures/invoice.xml"
+      ],
+      "exitCode": 2,
+      "stdout": "",
+      "stderr": {
+        "error": {
+          "code": "invalid_arguments",
+          "message": "--out is required"
+        },
+        "protocol": 1
+      }
+    },
+    {
+      "args": [
+        "sign",
+        "--in",
+        "tests/fixtures/invoice.xml",
+        "--out",
+        "/tmp/never-written.xml",
+        "--p12",
+        "tests/fixtures/signer.p12",
+        "--level",
+        "B-LT"
+      ],
+      "exitCode": 2,
+      "stdout": "",
+      "stderr": {
+        "error": {
+          "code": "invalid_arguments",
+          "message": "--level must be B-B or B-T"
+        },
+        "protocol": 1
+      }
+    }
   ]
 }

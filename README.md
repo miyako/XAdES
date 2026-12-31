@@ -1,9 +1,62 @@
-# 4D CLI component template
+# XAdES — XAdES signing and verification for 4D
 
-An agent-ready **real 4D component project** wrapping a native CLI on macOS and
-Windows. Choose **Go, Rust or C++**; initialization keeps only that starter.
-The working greeting example uses the same deterministic UTF-8 JSON protocol in
-each language. Replace the example with your feature, not the generic adapter.
+A real 4D component that signs and verifies XML documents with enveloped XAdES
+Baseline signatures. It wraps a bundled native Go CLI in `Resources/bin/`.
+Namespace `XAdES`, CLI `xades`, component and release name `XAdES`.
+
+The design contract is [DESIGN.md](DESIGN.md). The canonical implementation and
+acceptance playbook is [AGENTS.md](AGENTS.md).
+
+## Layers
+
+| Layer | Class | For |
+| --- | --- | --- |
+| High level | `cs.XAdES.Signer` | `sign`, `verify`, `addTimestamp`; plain-language answers |
+| Low level | `cs.XAdES.Toolkit` | `sign`, `verify`, `extend`, `prepare`, `finalize`, `version` |
+| Internal | `_Tool`, `_CLI`, `_Process` | protocol decoding, platform and process handling |
+
+## Non-technical use
+
+```4d
+var $signer : cs.XAdES.Signer
+$signer:=cs.XAdES.Signer.new()  // or .new("https://your-tsa.example") for timestamps
+$answer:=$signer.sign(File("/DATA/invoice.xml"); File("/DATA/me.p12"); $password)
+ALERT($answer.message)
+$answer:=$signer.verify($answer.file; File("/DATA/trusted.pem"))
+ALERT($answer.message)  // check $answer.valid, not $answer.success
+```
+
+## Smart card / HSM / remote signing
+
+```4d
+var $tool : cs.XAdES.Toolkit
+$tool:=cs.XAdES.Toolkit.new("")
+$r:=$tool.prepare($xml; $prepared; $certificatePem; Null)
+$signature:=MyDeviceSign($r.value.digest)  // your code: returns base64
+$r:=$tool.finalize($prepared; $signed; $signature)
+```
+
+The device signs a digest. For RSA it must add the PKCS#1 v1.5 DigestInfo (PKCS#11
+`CKM_RSA_PKCS` needs you to prepend it). For ECDSA return raw r||s, not DER.
+
+## Choices worth keeping
+
+- Verdict has three states: `valid`, `unverified`, `invalid`.
+- A signature that does not cover the whole document is `invalid` (wrapping defence).
+- Without `--roots` nothing is `valid`; the OS trust store is not used.
+- Existing files are never overwritten; already-signed documents are not re-signed.
+- Passwords go through stdin.
+
+## Scope and limits
+
+- Enveloped XML signatures only. No detached, enveloping, counter-signature or ASiC.
+- B-B and B-T only. B-LT and B-LTA need OCSP/CRL collection (not written).
+- No revocation checking.
+- `signingTime` is the signer's own claim.
+- No EU trusted list, so a result says nothing about eIDAS "qualified" status.
+- No national profiles or signature policies (XAdES-EPES).
+- The engine, greatliontech/xmldsig, is young (v0.1.x). It is vendored with a small patch
+  for external keys (`cli/third_party/xmldsig/PATCH.md`).
 
 ## Start here: THINK / ASK → RUN
 
@@ -163,7 +216,7 @@ component/<repository>/
   Project/Sources/Classes/
     _CLI.4dm                          generic resource resolver
     _Process.4dm                      generic quoting/execution/status adapter
-    Greeting.4dm                      replaceable feature API
+    Signer.4dm / Toolkit.4dm           feature API
   Project/Sources/Methods/_CaptureError.4dm
   Documentation/Classes/*.md           class contracts
   Resources/logo.png + logo.svg        copied from assets/ by the build
@@ -179,34 +232,27 @@ scripts/                              initialize/build/compile/package/test
 The **component/project/catalog/package/release ZIP name MUST equal the repository
 basename** for dependency-manager releases. Namespace is independent:
 `settings.4DSettings` is XML with
-`<general component_classStore_name="TemplateCLI"/>`.
-Host code uses `cs.TemplateCLI.Greeting`; internal code uses `cs.Greeting`.
+`<general component_classStore_name="XAdES"/>`.
+Host code uses `cs.XAdES.Signer`; internal code uses `cs.Signer`.
 4D shares classes through the namespace: underscores are internal **by
 convention**, not private access or an exported-class manifest.
 
 Class docs:
-[Greeting](component/4d-component-template/Documentation/Classes/Greeting.md),
-[_CLI](component/4d-component-template/Documentation/Classes/_CLI.md),
-[_Process](component/4d-component-template/Documentation/Classes/_Process.md).
+[Signer](component/XAdES/Documentation/Classes/Signer.md),
+[_CLI](component/XAdES/Documentation/Classes/_CLI.md),
+[_Process](component/XAdES/Documentation/Classes/_Process.md).
 The actual compiler generates `Resources/en.lproj/syntaxEN.json`, preventing
 stale completion metadata.
 
 ### Working host sample
 
-After installation, use your initialized namespace:
-
 ```4d
-var $tool : cs.TemplateCLI.Greeting
+var $tool : cs.XAdES.Toolkit
 var $result : Object
-var $target : Text
-$target:="macOS-universal"
-If (Is Windows)
-  $target:="Windows-x64"
-End if
-$tool:=cs.TemplateCLI.Greeting.new($target)
-$result:=$tool.greet("4D")
+$tool:=cs.XAdES.Toolkit.new("")
+$result:=$tool.version()
 If ($result.ok)
-  ALERT($result.value.message)  // Hello, 4D!
+  ALERT($result.value.version)
 Else
   ALERT($result.error.code+": "+$result.error.message)
 End if
@@ -227,20 +273,18 @@ UTF-8, exactly one JSON line, LF on both systems, protocol version 1:
 
 | Invocation | Status / stdout / stderr |
 | --- | --- |
-| `component-cli greet --name "4D"` | 0 / `{"protocol":1,"message":"Hello, 4D!"}` + LF / empty |
-| `component-cli --version` | 0 / `{"protocol":1,"version":"0.1.0"}` + LF / empty |
-| Invalid/unknown/missing/duplicate args, empty or malformed UTF-8 name | 2 / empty / error JSON below + LF |
+| `xades --version` | 0 / `{"protocol":1,"version":"0.1.0"}` + LF / empty |
+| `xades sign --in in.xml --out out.xml --p12 me.p12 --password-stdin` | 0 / `{"protocol":1,"level":"B-B","output":"out.xml","signer":"CN=..."}` + LF / empty |
+| `xades verify --in signed.xml --roots trusted.pem` | 0 / `{"protocol":1,"verdict":"valid","signatures":[...]}` + LF / empty |
+| Invalid/unknown/missing arguments | 2 / empty / error JSON below + LF |
 
 ```json
-{"protocol":1,"error":{"code":"invalid_arguments","message":"expected greet --name <non-empty UTF-8 name> or --version"}}
+{"protocol":1,"error":{"code":"invalid_arguments","message":"--out is required"}}
 ```
 
-No shell is used. `4D.SystemWorker.new` takes **command-line Text**, not argv
-Collection. Each literal argument/path is quoted; File/Folder virtual Resources
-paths are expanded with actual 4D APIs. stdin closes immediately. UTF-8 names,
-spaces, quotes, backslashes, newlines and metacharacters are data. Windows CRT
-and 4D macOS parsing require real native round-trip checks, not shell tests.
-Add an explicit Blob mode if your future feature returns binary output.
+An invalid signature is a successful verification: exit 0 with
+`verdict:"invalid"`. Operation failures exit 1; argument failures exit 2.
+The full command and response contract is in [DESIGN.md](DESIGN.md).
 
 ## Install after release
 

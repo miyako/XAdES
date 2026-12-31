@@ -8,201 +8,224 @@ import unittest
 
 
 ROOT = Path(__file__).resolve().parents[1]
-STARTERS = ROOT / "cli-starters"
-ERROR = (
-    b'{"protocol":1,"error":{"code":"invalid_arguments","message":'
-    b'"expected greet --name <non-empty UTF-8 name> or --version"}}\n'
-)
+FIXTURES = ROOT / "tests" / "fixtures"
+VERSION = b'{"protocol":1,"version":"0.1.0"}\n'
+INVALID_ARGUMENTS = '{"protocol":1,"error":{"code":"invalid_arguments","message":%s}}\n'
 
 
-def json_line(value):
-    return (json.dumps(value, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8")
+def error_line(code, message):
+    return (json.dumps({"error": {"code": code, "message": message}, "protocol": 1},
+                       ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8")
 
 
 class ContractTests:
     @classmethod
     def setUpClass(cls):
         selected = os.environ.get("TEST_CLI_LANGUAGE")
-        if selected not in (None, "none", "go", "rust", "cpp"):
-            raise RuntimeError("TEST_CLI_LANGUAGE must be none, go, rust, or cpp")
+        if selected not in (None, "none", "go"):
+            raise RuntimeError("TEST_CLI_LANGUAGE must be none or go for this repository")
         if selected == "none":
             raise unittest.SkipTest("CLI toolchains disabled by TEST_CLI_LANGUAGE=none")
-        if selected is not None and selected != cls.language:
-            raise unittest.SkipTest("TEST_CLI_LANGUAGE selects " + selected)
-
-        config_path = ROOT / "template.json"
-        config = json.loads(config_path.read_text(encoding="utf-8")) if config_path.exists() else {}
-        initialized = config.get("initialized", False) or (ROOT / "cli").is_dir()
-        if initialized:
-            configured = config.get("language")
-            if configured not in ("go", "rust", "cpp"):
-                raise RuntimeError("initialized template.json must configure a CLI language")
-            if configured != cls.language:
-                if selected is not None:
-                    raise RuntimeError(
-                        "TEST_CLI_LANGUAGE selects " + selected
-                        + " but template.json configures " + configured
-                    )
-                raise unittest.SkipTest("initialized template selects " + configured)
-            original = ROOT / "cli"
-            executable_name = config["cli"]
-        else:
-            original = STARTERS / cls.language
-            executable_name = "component-cli"
+        config = json.loads((ROOT / "template.json").read_text(encoding="utf-8"))
+        if not config.get("initialized"):
+            raise RuntimeError("initialize the destination before running CLI tests")
+        if config.get("language") != "go":
+            raise unittest.SkipTest("initialized template selects " + str(config.get("language")))
+        original = ROOT / "cli"
         if not original.is_dir():
             raise RuntimeError("missing CLI source directory: " + str(original))
-
-        def unavailable(message):
+        if shutil.which("go") is None:
             if selected is not None:
-                raise RuntimeError("selected " + cls.language + " toolchain unavailable: " + message)
-            raise unittest.SkipTest("unavailable toolchain: " + message)
-
-        missing = [tool for tool in cls.tools if shutil.which(tool) is None]
-        if missing:
-            unavailable(", ".join(missing))
-        compiler = None
-        if cls.language == "cpp" and os.name != "nt":
-            compiler = next(
-                (shutil.which(tool) for tool in ("c++", "g++", "clang++") if shutil.which(tool)),
-                None,
-            )
-            if compiler is None:
-                unavailable("C++17 compiler")
+                raise RuntimeError("selected Go toolchain unavailable")
+            raise unittest.SkipTest("unavailable toolchain: go")
         scratch = tempfile.TemporaryDirectory(prefix=".cli-test path ", dir=Path(__file__).parent)
         cls.addClassCleanup(scratch.cleanup)
         root = Path(scratch.name)
         source = root / "source"
         shutil.copytree(original, source)
-        environment = os.environ.copy()
-        executable_name += ".exe" if os.name == "nt" else ""
+        executable_name = config["cli"] + (".exe" if os.name == "nt" else "")
         execution_directory = root / "executables with spaces"
         execution_directory.mkdir()
         cls.executable = execution_directory / executable_name
-        if cls.language == "go":
-            environment.pop("GOOS", None)
-            environment.pop("GOARCH", None)
-            environment["CGO_ENABLED"] = "0"
-            environment.update(
-                GOCACHE=str(root / "go-cache"),
-                GOPATH=str(root / "go-path"),
-                GOTOOLCHAIN="local",
-                GOPROXY="off",
-                GOSUMDB="off",
-            )
-            commands = [["go", "build", "-o", str(cls.executable), "."]]
-        elif cls.language == "rust":
-            environment.pop("CARGO_BUILD_TARGET", None)
-            environment["CARGO_TARGET_DIR"] = str(root / "target")
-            built_executable = root / "target" / "release" / executable_name
-            commands = [["cargo", "build", "--release", "--locked"]]
-        else:
-            build = root / "build"
-            built_executable = build / executable_name
-            commands = [
-                ["cmake", "-S", str(source), "-B", str(build),
-                 "-DCMAKE_BUILD_TYPE=Release",
-                 *([] if os.name == "nt" else ["-DCMAKE_CXX_COMPILER=" + compiler]),
-                 *(["-A", "x64"] if os.name == "nt" else [])],
-                ["cmake", "--build", str(build), "--config", "Release"],
-            ]
-        for command in commands:
-            # A cold release build can take several minutes on hosted runners.
-            result = subprocess.run(
-                command, cwd=source, env=environment, capture_output=True, timeout=900
-            )
-            if result.returncode:
-                raise RuntimeError(
-                    "build failed: " + repr(command) + "\n"
-                    + result.stdout.decode("utf-8", errors="replace")
-                    + result.stderr.decode("utf-8", errors="replace")
-                )
-        if cls.language == "cpp" and not built_executable.exists():
-            built_executable = build / "Release" / executable_name
-        if cls.language != "go":
-            shutil.copy2(built_executable, cls.executable)
+        environment = os.environ.copy()
+        environment.pop("GOOS", None)
+        environment.pop("GOARCH", None)
+        environment["CGO_ENABLED"] = "0"
+        environment.update(
+            GOCACHE=str(root / "go-cache"),
+            GOPATH=str(root / "go-path"),
+            GOTOOLCHAIN="local",
+            GOPROXY="off",
+            GOSUMDB="off",
+        )
+        command = ["go", "build", "-mod=vendor", "-o", str(cls.executable), "."]
+        result = subprocess.run(command, cwd=source, env=environment,
+                                capture_output=True, text=True, timeout=180)
+        if result.returncode != 0:
+            raise RuntimeError("Go CLI build failed: " + result.stderr)
 
     def assert_result(self, arguments, status, stdout, stderr):
         result = subprocess.run(
-            [os.fspath(self.executable), *arguments], capture_output=True, timeout=10
+            [os.fspath(self.executable), *arguments], capture_output=True, timeout=20
         )
-        self.assertEqual(result.returncode, status)
+        self.assertEqual(result.returncode, status, result.stderr)
         self.assertEqual(result.stdout, stdout)
         self.assertEqual(result.stderr, stderr)
 
     def test_version(self):
-        self.assert_result(["--version"], 0, b'{"protocol":1,"version":"0.1.0"}\n', b"")
+        self.assert_result(["--version"], 0, VERSION, b"")
 
-    def test_name(self):
-        self.assertIn(" ", str(self.executable))
-        name = '😀 "quoted" \\backslash; \'$()\''
-        self.assert_result(
-            ["greet", "--name", name], 0,
-            json_line({"protocol": 1, "message": "Hello, " + name + "!"}), b"",
-        )
+    def test_verify_trusted(self):
+        result = subprocess.run(
+            [os.fspath(self.executable), "verify", "--in", str(FIXTURES / "signed.xml"),
+             "--roots", str(FIXTURES / "cert.pem")],
+            capture_output=True, timeout=20)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        payload = json.loads(result.stdout)
+        self.assertEqual(payload["protocol"], 1)
+        self.assertEqual(payload["verdict"], "valid")
+        self.assertEqual(payload["signatures"][0]["signer"], "CN=XAdES Test Signer,O=miyako")
+        self.assertEqual(payload["signatures"][0]["signingTime"], "2024-01-15T10:30:00Z")
 
-    def test_names(self):
-        names = [
-            "World", "two words", " ", " leading and trailing ",
-            "世界 café 😀", 'a"b\\c', "line\nbreak", "\t\r\b\f",
-            "".join(chr(value) for value in range(1, 32)),
-            "<>&/\u2028\u2029", "\u007f\u0080\u07ff\u0800\uffff\U0010ffff",
-            "--version", "$(echo not-executed); `echo nope`",
-        ]
-        for name in names:
-            with self.subTest(name=name):
-                self.assert_result(
-                    ["greet", "--name", name], 0,
-                    json_line({"protocol": 1, "message": "Hello, " + name + "!"}), b"",
-                )
+    def test_tampered_is_invalid_not_an_error(self):
+        result = subprocess.run(
+            [os.fspath(self.executable), "verify", "--in", str(FIXTURES / "tampered.xml"),
+             "--roots", str(FIXTURES / "cert.pem")],
+            capture_output=True, timeout=20)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        payload = json.loads(result.stdout)
+        self.assertEqual(payload["verdict"], "invalid")
+        self.assertEqual(payload["signatures"][0]["subIndication"], "HASH_FAILURE")
+
+    def test_without_roots_is_unverified(self):
+        result = subprocess.run(
+            [os.fspath(self.executable), "verify", "--in", str(FIXTURES / "signed.xml")],
+            capture_output=True, timeout=20)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout)["verdict"], "unverified")
+
+    def test_tamper_changes_verdict(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            signed = Path(scratch) / "signed.xml"
+            signed.write_bytes((FIXTURES / "signed.xml").read_bytes())
+            text = signed.read_text(encoding="utf-8").replace("100.00", "1000.00", 1)
+            signed.write_text(text, encoding="utf-8")
+            result = subprocess.run(
+                [os.fspath(self.executable), "verify", "--in", str(signed),
+                 "--roots", str(FIXTURES / "cert.pem")],
+                capture_output=True, timeout=20)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(json.loads(result.stdout)["verdict"], "invalid")
+
+    def test_sign_then_verify_and_no_overwrite(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            scratch = Path(scratch)
+            invoice = scratch / "invoice.xml"
+            invoice.write_bytes((FIXTURES / "invoice.xml").read_bytes())
+            output = scratch / "signed.xml"
+            command = [os.fspath(self.executable), "sign", "--in", str(invoice),
+                       "--out", str(output), "--p12", str(FIXTURES / "signer.p12"),
+                       "--password-stdin", "--level", "B-B"]
+            result = subprocess.run(command, input=b"test-password\n",
+                                    capture_output=True, timeout=20)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            payload = json.loads(result.stdout)
+            self.assertEqual(payload["level"], "B-B")
+            self.assertEqual(payload["signer"], "CN=XAdES Test Signer,O=miyako")
+            self.assertTrue(output.is_file())
+            verify = subprocess.run(
+                [os.fspath(self.executable), "verify", "--in", str(output),
+                 "--roots", str(FIXTURES / "cert.pem")],
+                capture_output=True, timeout=20)
+            self.assertEqual(verify.returncode, 0, verify.stderr)
+            self.assertEqual(json.loads(verify.stdout)["verdict"], "valid")
+            repeat = subprocess.run(command, input=b"test-password\n",
+                                    capture_output=True, timeout=20)
+            self.assertEqual(repeat.returncode, 1)
+            self.assertEqual(json.loads(repeat.stderr)["error"]["code"], "output_exists")
+            signed_input = scratch / "resigned.xml"
+            resign = subprocess.run(
+                [os.fspath(self.executable), "sign", "--in", str(output),
+                 "--out", str(signed_input), "--p12", str(FIXTURES / "signer.p12"),
+                 "--password-stdin"], input=b"test-password\n",
+                capture_output=True, timeout=20)
+            self.assertEqual(resign.returncode, 1)
+            self.assertEqual(json.loads(resign.stderr)["error"]["code"], "already_signed")
+            self.assertFalse(signed_input.exists())
+
+    def test_wrong_password(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            output = Path(scratch) / "signed.xml"
+            result = subprocess.run(
+                [os.fspath(self.executable), "sign", "--in", str(FIXTURES / "invoice.xml"),
+                 "--out", str(output), "--p12", str(FIXTURES / "signer.p12"),
+                 "--password-stdin"],
+                input=b"not-the-password\n", capture_output=True, timeout=20)
+            self.assertEqual(result.returncode, 1)
+            self.assertEqual(json.loads(result.stderr)["error"]["code"], "bad_certificate")
+            self.assertFalse(output.exists())
+
+    def test_prepare_returns_digest(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            output = Path(scratch) / "prepared.xml"
+            result = subprocess.run(
+                [os.fspath(self.executable), "prepare", "--in", str(FIXTURES / "invoice.xml"),
+                 "--out", str(output), "--cert", str(FIXTURES / "cert.pem"),
+                 "--signing-time", "2024-01-15T10:30:00Z"],
+                capture_output=True, timeout=20)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            payload = json.loads(result.stdout)
+            self.assertEqual(payload["digestAlgorithm"], "SHA-256")
+            self.assertEqual(payload["signatureMethod"],
+                             "http://www.w3.org/2001/04/xmldsig-more#rsa-sha256")
+            import base64
+            self.assertEqual(len(base64.b64decode(payload["digest"])), 32)
+            self.assertTrue(output.is_file())
 
     def test_invalid_arguments(self):
         cases = [
-            [], [""], ["unknown"], ["greet"], ["greet", "--name"],
-            ["greet", "--name", ""], ["greet", "World"],
-            ["greet", "--name=World"], ["greet", "--unknown", "World"],
-            ["greet", "--name", "World", "--name", "Again"],
-            ["greet", "--name", "World", "extra"],
-            ["--name", "World", "greet"], ["greet", "--version"],
-            ["--version", "extra"], ["--version", "--version"],
-            ["greet", "--name", "World", "--version"],
-            ["GREET", "--name", "World"], ["greet", "--Name", "World"],
+            [],
+            ["unknown"],
+            ["verify"],
+            ["sign", "--in", str(FIXTURES / "invoice.xml")],
+            ["sign", "--in", str(FIXTURES / "invoice.xml"), "--out", "/tmp/x.xml",
+             "--p12", str(FIXTURES / "signer.p12"), "--level", "B-LT"],
+            ["sign", "--in", str(FIXTURES / "invoice.xml"), "--out", "/tmp/x.xml",
+             "--p12", str(FIXTURES / "signer.p12"), "--level", "B-T"],
         ]
-        for arguments in cases:
+        messages = [
+            "expected: sign|verify|extend|prepare|finalize|--version",
+            "unknown, missing or stray argument (--in is required)",
+            "unknown, missing or stray argument (--in is required)",
+            "--out is required",
+            "--level must be B-B or B-T",
+            "--tsa URL is required for a timestamp",
+        ]
+        for arguments, message in zip(cases, messages):
             with self.subTest(arguments=arguments):
-                self.assert_result(arguments, 2, b"", ERROR)
+                self.assert_result(arguments, 2, b"",
+                                   error_line("invalid_arguments", message))
 
-    @unittest.skipUnless(os.name == "posix", "raw byte arguments require POSIX")
-    def test_malformed_utf8(self):
-        malformed = [
-            b"\x80", b"\xff", b"\xc0\xaf", b"\xc1\xbf", b"\xc2",
-            b"\xe2\x82", b"\xe2(\xa1", b"\xe0\x80\x80", b"\xed\xa0\x80",
-            b"\xf0\x80\x80\x80", b"\xf4\x90\x80\x80", b"\xf5\x80\x80\x80",
-            b"\xf8\x88\x80\x80\x80", b"valid\xfe",
-        ]
-        for value in malformed:
-            for arguments in (
-                [b"greet", b"--name", value],
-                [value, b"--name", b"World"],
-                [b"greet", value, b"World"],
-                [b"--version", value],
-            ):
-                with self.subTest(arguments=arguments):
-                    self.assert_result(arguments, 2, b"", ERROR)
+    def test_missing_input_file(self):
+        result = subprocess.run(
+            [os.fspath(self.executable), "verify", "--in", "does-not-exist.xml"],
+            capture_output=True, timeout=20)
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(json.loads(result.stderr)["error"]["code"], "cannot_read_input")
+
+    def test_invalid_xml(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            broken = Path(scratch) / "broken.xml"
+            broken.write_text("<root><open></root>", encoding="utf-8")
+            result = subprocess.run(
+                [os.fspath(self.executable), "verify", "--in", str(broken)],
+                capture_output=True, timeout=20)
+            self.assertEqual(result.returncode, 1)
+            self.assertEqual(json.loads(result.stderr)["error"]["code"], "invalid_xml")
 
 
 class GoCLI(ContractTests, unittest.TestCase):
     language = "go"
-    tools = ("go",)
-
-
-class RustCLI(ContractTests, unittest.TestCase):
-    language = "rust"
-    tools = ("cargo", "rustc")
-
-
-class CppCLI(ContractTests, unittest.TestCase):
-    language = "cpp"
-    tools = ("cmake",)
 
 
 if __name__ == "__main__":

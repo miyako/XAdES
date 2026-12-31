@@ -1,0 +1,379 @@
+{
+	"_method_": {},
+	"cs.XAdES": {
+		"Signer": {
+			"new()": {
+				"Syntax": "**.new**( *timestampServer* : Text )",
+				"Params": [
+					[
+						"timestampServer",
+						"Text",
+						"->"
+					]
+				],
+				"Summary": ""
+			}
+		},
+		"Toolkit": {
+			"new()": {
+				"Syntax": "**.new**( *target* : Text )",
+				"Params": [
+					[
+						"target",
+						"Text",
+						"->"
+					]
+				],
+				"Summary": ""
+			}
+		},
+		"_Tool": {
+			"new()": {
+				"Syntax": "**.new**( *target* : Text )",
+				"Params": [
+					[
+						"target",
+						"Text",
+						"->"
+					]
+				],
+				"Summary": ""
+			}
+		},
+		"_CLI": {
+			"new()": {
+				"Syntax": "**.new**( *executableName* : Text; *target* : Text )",
+				"Params": [
+					[
+						"executableName",
+						"Text",
+						"->"
+					],
+					[
+						"target",
+						"Text",
+						"->"
+					]
+				],
+				"Summary": ""
+			}
+		}
+	},
+	"Signer": {
+		"addTimestamp()": {
+			"Syntax": "**.addTimestamp**( *document* : 4D.File; *output* : 4D.File )->answer : Object",
+			"Params": [
+				[
+					"document",
+					"4D.File",
+					"->"
+				],
+				[
+					"output",
+					"4D.File",
+					"->"
+				],
+				[
+					"answer",
+					"Object",
+					"<-"
+				]
+			],
+			"Summary": ""
+		},
+		"verify()": {
+			"Syntax": "**.verify**( *document* : 4D.File; *trusted* : 4D.File )->answer : Object",
+			"Params": [
+				[
+					"document",
+					"4D.File",
+					"->"
+				],
+				[
+					"trusted",
+					"4D.File",
+					"->"
+				],
+				[
+					"answer",
+					"Object",
+					"<-"
+				]
+			],
+			"Summary": ""
+		},
+		"sign()": {
+			"Syntax": "**.sign**( *document* : 4D.File; *certificate* : 4D.File; *password* : Text; *output* : 4D.File )->answer : Object",
+			"Params": [
+				[
+					"document",
+					"4D.File",
+					"->"
+				],
+				[
+					"certificate",
+					"4D.File",
+					"->"
+				],
+				[
+					"password",
+					"Text",
+					"->"
+				],
+				[
+					"output",
+					"4D.File",
+					"->"
+				],
+				[
+					"answer",
+					"Object",
+					"<-"
+				]
+			],
+			"Summary": ""
+		},
+		"timestampServer": {
+			"Syntax": "timestampServer : Text"
+		}
+	},
+	"Toolkit": {
+		"extend()": {
+			"Syntax": "**.extend**( *input* : 4D.File; *output* : 4D.File; *tsa* : Text )->result : Object",
+			"Params": [
+				[
+					"input",
+					"4D.File",
+					"->"
+				],
+				[
+					"output",
+					"4D.File",
+					"->"
+				],
+				[
+					"tsa",
+					"Text",
+					"->"
+				],
+				[
+					"result",
+					"Object",
+					"<-"
+				]
+			],
+			"Summary": ""
+		},
+		"prepare()": {
+			"Syntax": "**.prepare**( *input* : 4D.File; *output* : 4D.File; *certificate* : 4D.File; *options* : Object )->result : Object",
+			"Params": [
+				[
+					"input",
+					"4D.File",
+					"->"
+				],
+				[
+					"output",
+					"4D.File",
+					"->"
+				],
+				[
+					"certificate",
+					"4D.File",
+					"->"
+				],
+				[
+					"options",
+					"Object",
+					"->"
+				],
+				[
+					"result",
+					"Object",
+					"<-"
+				]
+			],
+			"Summary": ""
+		},
+		"verify()": {
+			"Syntax": "**.verify**( *input* : 4D.File; *options* : Object )->result : Object",
+			"Params": [
+				[
+					"input",
+					"4D.File",
+					"->"
+				],
+				[
+					"options",
+					"Object",
+					"->"
+				],
+				[
+					"result",
+					"Object",
+					"<-"
+				]
+			],
+			"Summary": ""
+		},
+		"finalize()": {
+			"Syntax": "**.finalize**( *prepared* : 4D.File; *output* : 4D.File; *signature* : Text )->result : Object",
+			"Params": [
+				[
+					"prepared",
+					"4D.File",
+					"->"
+				],
+				[
+					"output",
+					"4D.File",
+					"->"
+				],
+				[
+					"signature",
+					"Text",
+					"->"
+				],
+				[
+					"result",
+					"Object",
+					"<-"
+				]
+			],
+			"Summary": ""
+		},
+		"sign()": {
+			"Syntax": "**.sign**( *input* : 4D.File; *output* : 4D.File; *p12* : 4D.File; *password* : Text; *options* : Object )->result : Object",
+			"Params": [
+				[
+					"input",
+					"4D.File",
+					"->"
+				],
+				[
+					"output",
+					"4D.File",
+					"->"
+				],
+				[
+					"p12",
+					"4D.File",
+					"->"
+				],
+				[
+					"password",
+					"Text",
+					"->"
+				],
+				[
+					"options",
+					"Object",
+					"->"
+				],
+				[
+					"result",
+					"Object",
+					"<-"
+				]
+			],
+			"Summary": ""
+		},
+		"version()": {
+			"Syntax": "**.version**()->result : Object",
+			"Params": [
+				[
+					"result",
+					"Object",
+					"<-"
+				]
+			],
+			"Summary": ""
+		},
+		"_inheritedFrom_": "_Tool"
+	},
+	"_Tool": {},
+	"_CLI": {
+		"execute()": {
+			"Syntax": "**.execute**( *arguments* : Collection; *input* : Text )->result : Object",
+			"Params": [
+				[
+					"arguments",
+					"Collection",
+					"->"
+				],
+				[
+					"input",
+					"Text",
+					"->"
+				],
+				[
+					"result",
+					"Object",
+					"<-"
+				]
+			],
+			"Summary": ""
+		},
+		"get compiled()": {
+			"Syntax": "**.get compiled**()->compiled : Boolean",
+			"Params": [
+				[
+					"compiled",
+					"Boolean",
+					"<-"
+				]
+			],
+			"Summary": ""
+		},
+		"target": {
+			"Syntax": "target : Text"
+		},
+		"executableName": {
+			"Syntax": "executableName : Text"
+		}
+	},
+	"_Process": {
+		"execute()": {
+			"Syntax": "**.execute**( *file* : 4D.File; *arguments* : Collection; *input* : Text )->result : Object",
+			"Params": [
+				[
+					"file",
+					"4D.File",
+					"->"
+				],
+				[
+					"arguments",
+					"Collection",
+					"->"
+				],
+				[
+					"input",
+					"Text",
+					"->"
+				],
+				[
+					"result",
+					"Object",
+					"<-"
+				]
+			],
+			"Summary": ""
+		},
+		"quote()": {
+			"Syntax": "**.quote**( *argument* : Text )->quoted : Text",
+			"Params": [
+				[
+					"argument",
+					"Text",
+					"->"
+				],
+				[
+					"quoted",
+					"Text",
+					"<-"
+				]
+			],
+			"Summary": ""
+		}
+	}
+}
