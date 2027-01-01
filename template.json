@@ -6,6 +6,6 @@
   "cli": "xades",
   "language": "go",
   "feature": "XAdES signing and verification with timestamping and external-key support",
-  "version": "21.0.0",
+  "version": "21.0.1",
   "feature_class": "Signer"
 }

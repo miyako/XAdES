@@ -172,7 +172,7 @@ Success responses:
 
 | Command | Result |
 | --- | --- |
-| `xades --version` | `{"protocol":1,"version":"21.0.0"}` |
+| `xades --version` | `{"protocol":1,"version":"21.0.1"}` |
 
 Each `verify` signature entry includes `verdict`, `coversDocument`,
 `indication` and `subIndication`, with `level`, `signer` and `signingTime` when
