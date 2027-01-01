@@ -27,7 +27,7 @@ import (
 	"software.sslmate.com/src/go-pkcs12"
 )
 
-const version = "0.1.0"
+const version = "21.0.0"
 
 type fail struct {
 	code, msg string

@@ -1,10 +1,17 @@
 # XAdES — XAdES signing and verification for 4D
 
+## Approved 4D component migration
+
+- The root `Info.plist` is authoritative at `21.0.0`; its `CFBundleShortVersionString` and `CFBundleVersion` must match `template.json` and `package.json`.
+- Release archives use `<name>.4dbase/Contents/`, including `Contents/Info.plist`, `Contents/Resources/`, `Contents/Libraries/`, and `Contents/<name>.4DZ`. Source component folders retain their original project layout.
+- **Build** is the only release dispatch. Its `mode` input defaults to `patch`; the integrated bump job reads the plist, commits and pushes synchronized source, and preflight/build/publication use the resulting SHA and prefix-free tag. `bump-version.yml` is retired. Earlier text describing a separate Bump workflow or an old package layout is superseded by this contract.
+
+
 A 4D component that signs and verifies XML documents with enveloped XAdES
 Baseline signatures. It wraps a bundled native Go CLI in `Resources/bin/`.
 Namespace `XAdES`, CLI `xades`, component and release name `XAdES`.
 
-The current release is [0.1.0](https://github.com/miyako/XAdES/releases/tag/0.1.0).
+The current release is [21.0.0](https://github.com/miyako/XAdES/releases/tag/21.0.0).
 The full design contract is [DESIGN.md](DESIGN.md).
 
 ## Install
@@ -18,7 +25,7 @@ Alternatively declare it in the host's `Project/Sources/dependencies.json`:
 {
   "version": 2100,
   "dependencies": {
-    "XAdES": {"github": "miyako/XAdES", "tag": "0.1.0"}
+    "XAdES": {"github": "miyako/XAdES", "tag": "21.0.0"}
   }
 }
 ```
@@ -163,6 +170,10 @@ Success responses:
 | `finalize` | `level`, `output` |
 | `--version` | `version` |
 
+| Command | Result |
+| --- | --- |
+| `xades --version` | `{"protocol":1,"version":"21.0.0"}` |
+
 Each `verify` signature entry includes `verdict`, `coversDocument`,
 `indication` and `subIndication`, with `level`, `signer` and `signingTime` when
 available.
@@ -304,3 +315,30 @@ The repository is MIT-licensed; see [LICENSE](LICENSE). Third-party dependency
 notices are shipped in `component/XAdES/Resources/licenses/` and the vendored
 source under `cli/`. 4D and tool4d are separately licensed vendor tools and are
 not included in the component.
+
+## Workflow and release contract
+
+The inherited workflow contract is `workflow-contract.json`. Before local
+workflow tests or initialization, install its pinned parser dependency and run
+the validator:
+
+```sh
+python3 -m pip install -r tooling/requirements-workflow.txt
+python3 scripts/workflow_contract.py --root .
+```
+
+**Build** is the only component release dispatch. Its optional `mode` defaults
+to `patch`; the integrated bump synchronizes `Info.plist` and the other source
+version surfaces, then preflight, CI, acceptance, signing, and publication use
+the bumped SHA and prefix-free tag. The separate `bump-version.yml` workflow is
+retired. Release packages use `.4dbase/Contents/` with `Contents/Info.plist`.
+
+For optional signing, follow the
+[user-owned credential setup and reuse guide](AGENTS.md#user-owned-credential-setup-and-reuse).
+The [scripts/set-release-secrets.sh](scripts/set-release-secrets.sh) helper is
+user-run only; agents must not execute it or handle secret values.
+
+Component tags are prefix-free SemVer (`0.1.0`, not `v0.1.0`). Follow4D
+host-aligned distribution is a separate convention: LTS `20.2.3` and R-release
+`20R3.2` examples do not imply component SemVer compatibility. See the
+[official Follow 4D version reference](https://blog.4d.com/follow-4d-version-a-smarter-way-to-manage-your-dependencies/).
