@@ -43,4 +43,4 @@ End if
 ## Protocol
 
 The class calls `cs.XAdES.Toolkit`; its version probe returns:
-`{"protocol":1,"version":"0.1.0"}`.
+`{"protocol":1,"version":"21.0.0"}`.

@@ -15,6 +15,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+import plistlib
 import re
 import subprocess
 import sys
@@ -55,6 +56,13 @@ def configuration(root, repository=None):
     # Check paths before load_config follows any component metadata.
     for relative in ("template.json", "package.json"):
         parse_json(regular(root, relative).read_text(encoding="utf-8"))
+    info_path = regular(root, "Info.plist")
+    try:
+        info = plistlib.loads(info_path.read_bytes())
+    except (plistlib.InvalidFileException, ValueError) as error:
+        raise ValueError("Info.plist must be a valid property list") from error
+    if not isinstance(info, dict):
+        raise ValueError("Info.plist must contain a dictionary")
     actual = github_repository(root)
     expected = repository or os.environ.get("GITHUB_REPOSITORY") or actual
     if not expected or not actual:
@@ -65,6 +73,9 @@ def configuration(root, repository=None):
         raise ValueError("cannot bump the original template repository")
     config = load_config(root, initialized=True, repository=expected)
     stable(config["version"])
+    for key in ("CFBundleShortVersionString", "CFBundleVersion"):
+        if info.get(key) != config["version"]:
+            raise ValueError(f"inconsistent component version in Info.plist: {key}")
     component = Path("component") / config["repository"]
     for relative in (
             component / "Project" / (config["repository"] + ".4DProject"),
@@ -119,6 +130,18 @@ def plan(root, version, repository=None):
     for relative in ("template.json", "package.json"):
         metadata(relative)
 
+    info_before = read("Info.plist")
+    try:
+        info = plistlib.loads(info_before.encode("utf-8"))
+    except (plistlib.InvalidFileException, ValueError) as error:
+        raise ValueError("Info.plist must be a valid property list") from error
+    for key in ("CFBundleShortVersionString", "CFBundleVersion"):
+        if info.get(key) != old:
+            raise ValueError(f"inconsistent component version in Info.plist: {key}")
+        info[key] = version
+    save("Info.plist", info_before,
+         plistlib.dumps(info, sort_keys=False).decode("utf-8"))
+
     # These are protocol examples, not arbitrary SemVer mentions in prose, URLs,
     # dependency manifests, compiler pins, or historical release instructions.
     protocol = r'(?:"protocol"|protocol)\s*:\s*1\s*,\s*(?:"version"|version)\s*:\s*"(?P<version>[^"\r\n]*)"'
@@ -166,7 +189,7 @@ def plan(root, version, repository=None):
     elif config["language"] == "cpp":
         cmake = "cli/CMakeLists.txt"
         literal(cmake, r'(?i:\bproject\(\s*' + re.escape(config["cli"])
-                + r'\s+VERSION\s+)(?P<version>[^\s)]+)')
+                + r'(?:[_-]cli)?\s+VERSION\s+)(?P<version>[^\s)]+)')
         # Combine independent CMake surfaces in memory if both are present.
         before = read(cmake)
         pattern = (r'(?i:\bset\(\s*(?:COMPONENT_VERSION|CLI_VERSION)\s+")'
@@ -268,7 +291,8 @@ def plan(root, version, repository=None):
             save(relative, before, json.dumps(contract, indent=2, ensure_ascii=False) + "\n")
     for surface in workflow_configuration(root)["version_surfaces"]:
         relative = surface["path"]
-        before = updates.get(relative, read(relative))
+        original = read(relative)
+        before = updates.get(relative, original)
         if surface["kind"] == "json-pointer":
             value = parse_json(before)
             current = value
@@ -278,17 +302,23 @@ def plan(root, version, repository=None):
                 if not isinstance(current, dict) or token not in current:
                     raise ValueError("missing version JSON pointer: " + relative)
                 current = current[token]
-            if not isinstance(current, dict) or current.get(tokens[-1]) != old:
+            if (not isinstance(current, dict)
+                    or current.get(tokens[-1]) not in {old, version}):
                 raise ValueError("inconsistent version JSON pointer: " + relative)
+            already_updated = current.get(tokens[-1]) == version and before != original
             current[tokens[-1]] = version
-            after = before if old == version else json.dumps(value, indent=2, ensure_ascii=False) + "\n"
+            after = (before if already_updated or old == version
+                     else json.dumps(value, indent=2, ensure_ascii=False) + "\n")
         else:
             prefix, suffix = surface["prefix"], surface["suffix"]
             pattern = re.escape(prefix) + r"(?P<version>[^\r\n]*?)" + re.escape(suffix)
             matches = list(re.finditer(pattern, before))
-            if len(matches) != surface["count"] or any(match["version"] != old for match in matches):
+            versions = {match["version"] for match in matches}
+            if (len(matches) != surface["count"] or not versions <= {old, version}
+                    or old in versions and version in versions and old != version):
                 raise ValueError("inconsistent literal version surface: " + relative)
-            after = re.sub(pattern, lambda match: prefix + version + suffix, before)
+            after = (before if versions == {version} and before != original
+                     else re.sub(pattern, lambda match: prefix + version + suffix, before))
         save(relative, before, after)
     # Version-bearing test files must not keep a stale exact literal. An
     # unregistered assertion shape (for example assertEqual(value["version"],
