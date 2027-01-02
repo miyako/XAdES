@@ -1,6 +1,6 @@
 {
   "name": "XAdES",
-  "version": "21.0.1",
+  "version": "21.0.2",
   "private": true,
   "description": "XAdES signing and verification with timestamping and external-key support",
   "license": "MIT",

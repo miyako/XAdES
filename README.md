@@ -25,7 +25,7 @@ Alternatively declare it in the host's `Project/Sources/dependencies.json`:
 {
   "version": 2100,
   "dependencies": {
-    "XAdES": {"github": "miyako/XAdES", "tag": "21.0.1"}
+    "XAdES": {"github": "miyako/XAdES", "tag": "21.0.2"}
   }
 }
 ```
@@ -172,7 +172,7 @@ Success responses:
 
 | Command | Result |
 | --- | --- |
-| `xades --version` | `{"protocol":1,"version":"21.0.1"}` |
+| `xades --version` | `{"protocol":1,"version":"21.0.2"}` |
 
 Each `verify` signature entry includes `verdict`, `coversDocument`,
 `indication` and `subIndication`, with `level`, `signer` and `signingTime` when

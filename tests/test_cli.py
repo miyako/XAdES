@@ -9,7 +9,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "tests" / "fixtures"
-VERSION = b'{"protocol":1,"version":"21.0.1"}\n'
+VERSION = b'{"protocol":1,"version":"21.0.2"}\n'
 INVALID_ARGUMENTS = '{"protocol":1,"error":{"code":"invalid_arguments","message":%s}}\n'
 
 
