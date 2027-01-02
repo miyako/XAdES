@@ -128,7 +128,9 @@ class ReleaseRefTests(unittest.TestCase):
         self.assertIn("  bump:\n", release)
         self.assertIn("    needs: bump\n", release)
         self.assertIn("ref: ${{ needs.bump.outputs.source_sha }}", release)
-        self.assertIn("GITHUB_SHA: ${{ needs.bump.outputs.source_sha }}", release)
+        self.assertIn("SOURCE_SHA: ${{ needs.bump.outputs.source_sha }}", release)
+        # The runner owns GITHUB_SHA; a step env assignment cannot replace it.
+        self.assertNotIn("GITHUB_SHA:", release)
         self.assertNotIn("bump-version.yml", release)
         self.assertIn('scripts/release_source.py --repository "$GITHUB_REPOSITORY" preflight', release)
         self.assertIn("branches: ['**']", ci)

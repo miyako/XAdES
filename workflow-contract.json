@@ -8,6 +8,13 @@
       "prefix": "const version = \"",
       "suffix": "\"",
       "count": 1
+    },
+    {
+      "kind": "literal",
+      "path": "README.md",
+      "prefix": "\"tag\": \"",
+      "suffix": "\"",
+      "count": 1
     }
   ]
 }

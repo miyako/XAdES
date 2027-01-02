@@ -247,6 +247,40 @@ class ReleaseSourceTests(unittest.TestCase):
         self.available.assert_called_once_with(self.root, self.repository, "2.3.4")
         self.assertEqual(before, self.state())
 
+    def test_preflight_accepts_bumped_source_descending_from_dispatch_commit(self):
+        dispatch = self.env()["GITHUB_SHA"]
+        bump_release.apply(self.root, "2.3.4", self.repository)
+        source = self.commit("bump version to 2.3.4")
+        self.assertNotEqual(source, dispatch)
+        self.git("push", "-q", "origin", "HEAD:refs/heads/main")
+        before = self.state()
+        env = self.env(GITHUB_SHA=dispatch, SOURCE_SHA=source)
+        result = release_source.preflight(self.root, self.repository, env)
+        self.assertEqual(result, {"source_sha": source, "release_tag": "2.3.4"})
+        self.available.assert_called_once_with(self.root, self.repository, "2.3.4")
+        self.assertEqual(before, self.state())
+
+    def test_preflight_rejects_source_that_does_not_descend_from_dispatch(self):
+        dispatch = self.git("rev-parse", "HEAD")
+        unrelated = self.git("commit-tree", self.git("rev-parse", "HEAD^{tree}"),
+                             "-m", "unrelated source")
+        self.git("reset", "--hard", unrelated)
+        self.git("push", "-q", "--force", "origin", "HEAD:refs/heads/main")
+        before = self.state()
+        env = self.env(GITHUB_SHA=dispatch, SOURCE_SHA=unrelated)
+        with self.assertRaisesRegex(ValueError, "descend from the dispatched commit"):
+            release_source.preflight(self.root, self.repository, env)
+        self.available.assert_not_called()
+        self.assertEqual(before, self.state())
+
+    def test_preflight_rejects_source_sha_that_is_not_checked_out(self):
+        revised = self.git("commit-tree", self.git("rev-parse", "HEAD^{tree}"),
+                           "-p", self.git("rev-parse", "HEAD"), "-m", "other source")
+        with self.assertRaisesRegex(ValueError, "checkout must match"):
+            release_source.preflight(self.root, self.repository,
+                                     self.env(SOURCE_SHA=revised))
+        self.available.assert_not_called()
+
     def test_preflight_keeps_dispatch_sha_when_main_advances(self):
         env = self.env()
         later = self.advance_remote()

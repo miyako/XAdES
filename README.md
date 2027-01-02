@@ -25,7 +25,7 @@ Alternatively declare it in the host's `Project/Sources/dependencies.json`:
 {
   "version": 2100,
   "dependencies": {
-    "XAdES": {"github": "miyako/XAdES", "tag": "21.0.0"}
+    "XAdES": {"github": "miyako/XAdES", "tag": "21.0.1"}
   }
 }
 ```

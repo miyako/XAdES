@@ -33,6 +33,25 @@ def dispatch_source(root, env=None):
     return ref, revision
 
 
+def source_revision(env):
+    """Return the dispatch commit and the source commit Build must validate.
+
+    GITHUB_SHA is owned by the runner and always names the dispatch commit,
+    so Build publishes the commit its bump job created through SOURCE_SHA.
+    """
+    dispatch = env.get("GITHUB_SHA", "")
+    revision = env.get("SOURCE_SHA") or dispatch
+    for value in (dispatch, revision):
+        if not re.fullmatch(r"[0-9a-f]{40}", value, flags=re.ASCII):
+            raise ValueError("dispatch requires a full normalized source SHA")
+    return dispatch, revision
+
+
+def is_ancestor(root, earlier, later):
+    return subprocess.run(["git", "merge-base", "--is-ancestor", earlier, later],
+                          cwd=root, capture_output=True, check=False).returncode == 0
+
+
 FETCH_ATTEMPTS = 3
 
 
@@ -73,7 +92,16 @@ def bump(root, repository, mode, env=None):
 
 def preflight(root, repository, env=None):
     require_main(env)
-    ref, revision = dispatch_source(root, env)
+    env = os.environ if env is None else env
+    ref = env.get("GITHUB_REF", "")
+    git(root, "check-ref-format", ref)
+    dispatch, revision = source_revision(env)
+    if git(root, "rev-parse", "HEAD") != revision:
+        raise ValueError("checkout must match the immutable source SHA")
+    if git(root, "status", "--porcelain", "--untracked-files=all"):
+        raise ValueError("release source checkout must be clean, including the index")
+    if not is_ancestor(root, dispatch, revision):
+        raise ValueError("release source must descend from the dispatched commit")
     config = configuration(Path(root).resolve(), repository)
     plan(root, config["version"], repository)
     remote = fetch_branch(root, ref)
